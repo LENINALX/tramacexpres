@@ -8,7 +8,7 @@ Documentación interactiva (Swagger): `http://localhost:3001/api/docs`
 ---
 
 ## 1. Requisitos
-- Node.js 20 o superior
+- Node.js 24.15 o superior
 - Docker Desktop (solo para la base de datos de desarrollo)
 
 ## 2. Primera vez
