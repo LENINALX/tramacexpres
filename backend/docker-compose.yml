@@ -1,0 +1,29 @@
+# Servicios de DESARROLLO.
+#  - postgres: reemplaza a L4 mientras no esté disponible (con la BD real no hace falta).
+#  - rabbitmq: message broker de la práctica de comunicación asíncrona.
+#    Panel web: http://localhost:15672  (usuario guest / contraseña guest)
+services:
+  postgres:
+    image: postgres:17
+    container_name: ecommerce-postgres-dev
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres123
+      POSTGRES_DB: ecommerce_dev
+    ports:
+      - '5434:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: ecommerce-rabbitmq
+    ports:
+      - '5672:5672' # protocolo AMQP (lo usa el backend)
+      - '15672:15672' # panel de administración web
+    volumes:
+      - rabbitdata:/var/lib/rabbitmq
+
+volumes:
+  pgdata:
+  rabbitdata:
