@@ -12,6 +12,7 @@
 - [Documento de arquitectura (Word)](Documento_detallado_arquitectura_5_nodos.docx): descripción de los 5 nodos y su comunicación.
 - [Plan Frontend + Contrato de API](Plan_Frontend_Contrato_API.md): roles, pantallas y endpoints acordados entre frontend y backend.
 - [README del backend](backend/README.md): cómo ejecutar L3 y la lista de pasos para la prueba.
+- [Backend en Docker](backend/DOCKER.md): `Dockerfile`, variables, puertos y cómo ejecutar dos instancias en contenedores.
 
 ## Ramas
 - **`main`**: versión estable y probada (la que se presenta).

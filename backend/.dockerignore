@@ -1,0 +1,27 @@
+# Lo que NO se envía al contexto de construcción de Docker.
+# Las dependencias y el compilado se generan dentro de la imagen.
+node_modules
+dist
+coverage
+*.tsbuildinfo
+
+# Secretos y datos locales: las variables se pasan al ejecutar el contenedor.
+.env
+.env.*
+!.env.example
+uploads
+
+# Archivos que no se usan para ejecutar la API
+Dockerfile
+.dockerignore
+docker-compose.yml
+DOCKER.md
+README.md
+practica-individual
+scripts
+**/*.spec.ts
+**/*.e2e-spec.ts
+vitest.config*.ts
+.oxlintrc.json
+.prettierrc
+.git
