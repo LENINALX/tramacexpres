@@ -131,4 +131,64 @@ docker network rm tramacexpres-net
 
 ## 5. Respuestas obtenidas
 
-*(Se completa con la salida real de la prueba.)*
+Prueba realizada el 7 de diciembre de 2026 con Docker 29.1.2 en Windows 11. La imagen se construyó directamente desde la rama `feature/contenerizacion-backend` del repositorio.
+
+**Imagen construida**
+
+```text
+REPOSITORY             TAG       IMAGE ID       SIZE
+tramacexpres-backend   1.0       40ea778f73cd   417MB
+Cmd=["node","dist/main.js"] | ExposedPorts={"3001/tcp":{}} | User=node | WorkingDir=/app
+```
+
+**Las dos instancias en ejecución**
+
+```text
+NAMES                    IMAGE                      STATUS                    PORTS
+tramacexpres-backend-2   tramacexpres-backend:1.0   Up 7 seconds (healthy)    0.0.0.0:3002->3001/tcp
+tramacexpres-backend-1   tramacexpres-backend:1.0   Up 11 seconds (healthy)   0.0.0.0:3001->3001/tcp
+```
+
+**`GET /api/health` en backend-1 (puerto 3001)**
+
+```text
+HTTP/1.1 200 OK
+X-Backend-Instance: backend-1
+Content-Type: application/json; charset=utf-8
+
+{"status":"ok","instance":"backend-1","port":3001,"host":"1e4615334069","database":"up","files":"up","timestamp":"2026-12-08T04:35:20.888Z"}
+```
+
+**`GET /api/health` en backend-2 (puerto 3002)**
+
+```text
+HTTP/1.1 200 OK
+X-Backend-Instance: backend-2
+Content-Type: application/json; charset=utf-8
+
+{"status":"ok","instance":"backend-2","port":3001,"host":"026d492f8aa5","database":"up","files":"up","timestamp":"2026-12-08T04:35:20.920Z"}
+```
+
+El mismo endpoint responde `200 OK` en las dos instancias. Cambian `instance`, el header `X-Backend-Instance` y `host` (el ID de cada contenedor). `port` es 3001 en ambas porque es el puerto **interno** del contenedor; desde el host se llega por 3001 y 3002. Las dos ven la base de datos (`"database":"up"`).
+
+**Prueba adicional: login en backend-1, perfil en backend-2**
+
+```text
+id    : 1
+name  : Administrador
+email : admin@tienda.com
+role  : admin
+```
+
+**Registro de arranque (extracto)**
+
+```text
+backend-1  LOG  [UsersService] Usuario administrador creado: admin@tienda.com
+backend-1  LOG  [Bootstrap] backend-1 escuchando en http://0.0.0.0:3001/api
+backend-1  WARN [RabbitMQ] No se pudo conectar a RabbitMQ (connect ECONNREFUSED 172.27.0.3:5672). Reintento en 5 s
+backend-1  LOG  [RabbitMQ] Conectado a RabbitMQ y topología declarada
+backend-2  LOG  [Bootstrap] backend-2 escuchando en http://0.0.0.0:3001/api
+backend-2  LOG  [RabbitMQ] Conectado a RabbitMQ y topología declarada
+```
+
+RabbitMQ tardó unos segundos más que el backend en arrancar; la API no se cayó y se conectó sola en el siguiente reintento.
