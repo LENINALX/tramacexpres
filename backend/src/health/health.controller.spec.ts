@@ -35,7 +35,7 @@ describe('HealthController', () => {
 
   it('reports ok when the database and file service are available', async () => {
     await expect(controller.check()).resolves.toMatchObject({
-      status: 'fallo intencional',
+      status: 'ok',
       instance: 'backend-1',
       port: 3001,
       database: 'up',
