@@ -17,15 +17,20 @@ jobs:
         with:
           node-version: 20
           cache: npm
+          cache-dependency-path: backend/package-lock.json
 
       - name: Instalar dependencias
         run: npm ci
+        working-directory: backend
 
       - name: Revisar código
         run: npm run lint
+        working-directory: backend
 
       - name: Ejecutar pruebas
         run: npm test
+        working-directory: backend
 
       - name: Compilar proyecto
         run: npm run build
+        working-directory: backend
