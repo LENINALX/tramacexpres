@@ -9,6 +9,7 @@
 | L5 | Servidor de archivos | — | *(pendiente)* |
 
 ## Documentos
+- [Configuración del backend](backend/CONFIGURACION.md) explica el arranque local, la conexión entre nodos y la verificación de las dos instancias.
 - [Documento de arquitectura (Word)](Documento_detallado_arquitectura_5_nodos.docx): descripción de los 5 nodos y su comunicación.
 - [Plan Frontend + Contrato de API](Plan_Frontend_Contrato_API.md): roles, pantallas y endpoints acordados entre frontend y backend.
 - [README del backend](backend/README.md): cómo ejecutar L3 y la lista de pasos para la prueba.
