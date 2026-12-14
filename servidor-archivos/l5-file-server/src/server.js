@@ -46,21 +46,57 @@ function originOf(req) {
   if (req.get('x-real-ip') || req.get('x-forwarded-for')) return 'NGINX (L1)';
   if (/axios|node|undici|got|nestjs/i.test(ua)) return 'Backend (L3)';
   if (/curl/i.test(ua)) return 'curl';
+  if (/postman|insomnia/i.test(ua)) return 'Postman';
   if (/mozilla/i.test(ua)) return 'Navegador';
   return 'Otro';
 }
 
-// Últimas solicitudes, para el panel /panel
+// IP del contenedor en la red Docker (192.168.10.15 según docker-compose.yml)
+function nodeIp() {
+  for (const list of Object.values(os.networkInterfaces())) {
+    for (const a of list || []) if (a.family === 'IPv4' && !a.internal) return a.address;
+  }
+  return '192.168.10.15';
+}
+const NODE_IP = nodeIp();
+
+function storageWritable() {
+  try {
+    fs.accessSync(STORAGE_DIR, fs.constants.W_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Últimas solicitudes y contadores desde que arrancó el nodo, para el panel /panel
 const RECENT_MAX = 60;
 const recent = [];
+const STARTED_AT = new Date();
+const stats = { total: 0, uploads: 0, downloads: 0, deletes: 0, errors: 0, unauthorized: 0 };
+const originStats = {}; // origen -> { count, last }
+let requestSeq = 0;
+
+function countRequest(e) {
+  stats.total++;
+  if (e.method === 'POST' && e.status === 201) stats.uploads++;
+  else if ((e.method === 'GET' || e.method === 'HEAD') && e.url.startsWith('/files/') && e.status < 400) stats.downloads++;
+  else if (e.method === 'DELETE' && e.status === 204) stats.deletes++;
+  if (e.status >= 400) stats.errors++;
+  if (e.status === 401) stats.unauthorized++;
+  const o = (originStats[e.origin] ||= { count: 0, last: null });
+  o.count++;
+  o.last = e;
+}
 
 // Registro de cada solicitud con la IP de origen (útil como evidencia de conectividad)
 app.use((req, res, next) => {
   const start = Date.now();
   if (req.path === '/health' && clientIp(req) === '127.0.0.1') return next(); // healthcheck interno de Docker
-  if (req.path === '/panel') return next();
+  if (/^\/panel(\/|$)/.test(req.path)) return next(); // el panel no se registra a sí mismo
   res.on('finish', () => {
     const entry = {
+      id: ++requestSeq,
       time: new Date(),
       ip: clientIp(req),
       realIp: req.get('x-real-ip') || req.get('x-forwarded-for') || '',
@@ -72,6 +108,7 @@ app.use((req, res, next) => {
     };
     recent.unshift(entry);
     if (recent.length > RECENT_MAX) recent.pop();
+    countRequest(entry);
     console.log(`[L5] ${entry.time.toISOString()} ${entry.ip} ${entry.method} ${entry.url} -> ${entry.status} (${entry.ms} ms) [${entry.origin}]`);
   });
   next();
@@ -115,12 +152,7 @@ app.get('/', (req, res) => {
 });
 
 app.get('/health', (req, res) => {
-  let writable = true;
-  try {
-    fs.accessSync(STORAGE_DIR, fs.constants.W_OK);
-  } catch {
-    writable = false;
-  }
+  const writable = storageWritable();
   res.status(writable ? 200 : 503).json({
     status: writable ? 'ok' : 'error',
     node: 'L5',
@@ -133,73 +165,59 @@ app.get('/health', (req, res) => {
   });
 });
 
-// Panel en vivo para mostrar las conexiones al nodo L5 (se refresca solo cada 3 s)
-const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-
-app.get('/panel', async (req, res) => {
+// Panel en vivo para mostrar las conexiones al nodo L5.
+// /panel entrega la página (src/panel.html) y esta consulta /panel/data cada 3 s sin recargar.
+async function listStoredFiles() {
   const files = [];
   for (const dir of ['', ...FOLDERS]) {
     let names = [];
     try { names = await fs.promises.readdir(path.join(STORAGE_DIR, dir)); } catch {}
     for (const name of names) {
       if (!KEY_NAME_RE.test(name)) continue;
-      const st = await fs.promises.stat(path.join(STORAGE_DIR, dir, name));
-      files.push({ key: dir ? `${dir}/${name}` : name, size: st.size, mtime: st.mtime });
+      try {
+        const st = await fs.promises.stat(path.join(STORAGE_DIR, dir, name));
+        files.push({ key: dir ? `${dir}/${name}` : name, folder: dir, size: st.size, mtime: st.mtime });
+      } catch {} // borrado entre readdir y stat
     }
   }
-  files.sort((a, b) => b.mtime - a.mtime);
+  return files.sort((a, b) => b.mtime - a.mtime);
+}
 
-  const fmtTime = (d) => d.toLocaleTimeString('es-EC', { timeZone: 'America/Guayaquil', hour12: false });
-  const byOrigin = {};
-  for (const r of recent) byOrigin[r.origin] = r;
-
-  const statusColor = (c) => (c < 300 ? '#15803d' : c < 400 ? '#a16207' : '#b91c1c');
-  const rows = recent.map((r) => `<tr>
-      <td>${fmtTime(r.time)}</td><td><b>${esc(r.origin)}</b></td>
-      <td><code>${esc(r.ip)}</code>${r.realIp ? `<br><small>cliente: ${esc(r.realIp)}</small>` : ''}</td>
-      <td><code>${esc(r.method)} ${esc(r.url.slice(0, 70))}</code></td>
-      <td style="color:${statusColor(r.status)};font-weight:700">${r.status}</td><td>${r.ms} ms</td></tr>`).join('');
-
-  const cards = Object.values(byOrigin).map((r) =>
-    `<div class="card"><div class="lbl">${esc(r.origin)}</div><div class="val">${fmtTime(r.time)}</div><small>${esc(r.method)} ${esc(r.url.slice(0, 40))} → ${r.status}</small></div>`).join('');
-
-  const thumbs = files.slice(0, 12).map((f) => f.key.endsWith('.pdf')
-    ? `<a class="thumb pdf" href="/files/${esc(f.key)}" target="_blank">PDF<small>${esc(f.key.slice(-12))}</small></a>`
-    : `<a class="thumb" href="/files/${esc(f.key)}" target="_blank"><img src="/files/${esc(f.key)}" alt=""><small>${esc(f.key.slice(-12))}</small></a>`).join('');
-
-  res.set('Cache-Control', 'no-store').type('html').send(`<!doctype html><html lang="es"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="3">
-<title>Panel L5 · Servidor de archivos</title><style>
-body{margin:0;font-family:Segoe UI,system-ui,sans-serif;background:#f8fafc;color:#1f2937}
-header{background:#c2410c;color:#fff;padding:16px 24px}header h1{margin:0;font-size:22px}header p{margin:4px 0 0;opacity:.9}
-main{padding:20px 24px;max-width:1200px}h2{font-size:16px;margin:24px 0 10px}
-.grid{display:flex;flex-wrap:wrap;gap:12px}.card{background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:12px 16px;min-width:180px}
-.lbl{font-size:12px;color:#6b7280;text-transform:uppercase;font-weight:700}.val{font-size:20px;font-weight:700;margin:4px 0}
-.ok{color:#15803d}table{width:100%;border-collapse:collapse;background:#fff;border:1px solid #e5e7eb;font-size:14px}
-th,td{text-align:left;padding:7px 10px;border-bottom:1px solid #f1f5f9;vertical-align:top}th{background:#f3f4f6}
-.thumb{display:flex;flex-direction:column;align-items:center;width:110px;text-decoration:none;color:#6b7280;font-size:11px}
-.thumb img{width:110px;height:80px;object-fit:cover;border-radius:6px;border:1px solid #e5e7eb;background:#fff}
-.pdf{justify-content:center;height:80px;border:1px solid #e5e7eb;border-radius:6px;background:#fff;color:#b91c1c;font-weight:700}
-.note{color:#6b7280;font-size:13px}code{font-family:Consolas,monospace;font-size:13px}
-</style></head><body>
-<header><h1>Nodo L5 · Servidor de archivos</h1>
-<p>${esc(os.hostname())} · red Docker 192.168.10.15:${PORT} · en línea desde hace ${Math.round(process.uptime() / 60)} min · se actualiza cada 3 s</p></header>
-<main>
-<div class="grid">
-  <div class="card"><div class="lbl">Estado</div><div class="val ok">● En línea</div><small>GET / y /health responden 200</small></div>
-  <div class="card"><div class="lbl">Archivos guardados</div><div class="val">${files.length}</div><small>en /srv/storage</small></div>
-  <div class="card"><div class="lbl">Solicitudes registradas</div><div class="val">${recent.length}</div><small>últimas ${RECENT_MAX}</small></div>
-</div>
-<h2>Última conexión de cada nodo</h2>
-<div class="grid">${cards || '<p class="note">Aún no hay solicitudes.</p>'}</div>
-<h2>Últimas imágenes recibidas</h2>
-<div class="grid">${thumbs || '<p class="note">Aún no se han subido archivos.</p>'}</div>
-<h2>Solicitudes recibidas</h2>
-<table><tr><th>Hora</th><th>Origen</th><th>IP</th><th>Solicitud</th><th>Código</th><th>Tiempo</th></tr>${rows}</table>
-<p class="note">El origen se identifica por la cabecera X-Real-IP que añade NGINX (L1) y por el cliente HTTP del backend (L3).
-En Docker Desktop, las conexiones que llegan desde otros equipos por el puerto publicado aparecen con la IP de la puerta de enlace 192.168.10.1.</p>
-</main></body></html>`);
+app.get('/panel', (req, res) => {
+  res.set('Cache-Control', 'no-store').sendFile(path.join(__dirname, 'panel.html'));
 });
+
+app.get('/panel/data', async (req, res, next) => {
+  try {
+    const files = await listStoredFiles();
+    res.set('Cache-Control', 'no-store').json({
+      now: new Date().toISOString(),
+      node: {
+        hostname: os.hostname(),
+        ip: NODE_IP,
+        port: PORT,
+        started_at: STARTED_AT.toISOString(),
+        api_key: Boolean(API_KEY),
+        max_file_mb: MAX_FILE_SIZE_MB,
+        storage_writable: storageWritable(),
+      },
+      stats,
+      origins: originStats,
+      recent,
+      files: {
+        total: files.length,
+        bytes: files.reduce((sum, f) => sum + f.size, 0),
+        latest: files.slice(0, 24),
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Miniaturas del panel: el mismo archivo que /files/..., pero sin registrarse como solicitud
+app.get('/panel/thumb/:name', sendStored);
+app.get('/panel/thumb/:folder/:name', sendStored);
 
 // Carga en el formato acordado con L3: multipart/form-data, campo "file".
 // Responde { storage_key: "<uuid>.png", url: "/files/<uuid>.png" }; NGINX (L1) enruta /files/ hacia L5.

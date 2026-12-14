@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Panel L5 · Servidor de archivos</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23c2410c%27/%3E%3Ctext x=%2716%27 y=%2722%27 font-size=%2715%27 font-family=%27Segoe UI,Arial%27 font-weight=%27700%27 fill=%27white%27 text-anchor=%27middle%27%3EL5%3C/text%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #f4f5f7; --card: #fff; --line: #e3e6eb; --line-soft: #eff1f4;
+    --text: #172033; --muted: #5f6b7c; --faint: #97a1b0;
+    --brand: #c2410c; --brand-dark: #9a3412; --brand-soft: #fff1e8;
+    --ok: #157f3c; --ok-soft: #e6f5ec; --warn: #a15c07; --warn-soft: #fdf2df; --err: #b42318; --err-soft: #fdeceb;
+    --l3: #4338ca; --l3-soft: #eceefe; --l1: #0f766e; --l1-soft: #e2f5f2; --oth: #5f6b7c; --oth-soft: #eff1f4;
+    --mono: Consolas, "Cascadia Mono", ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 0 28px; }
+  code { font-family: var(--mono); font-size: 12.5px; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* Encabezado */
+  header { background: linear-gradient(100deg, var(--brand-dark), var(--brand)); color: #fff; }
+  header .wrap { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding-top: 18px; padding-bottom: 18px; }
+  .node-badge { width: 50px; height: 50px; border-radius: 12px; display: grid; place-items: center; font-weight: 800; font-size: 19px; background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.28); }
+  h1 { margin: 0; font-size: 21px; font-weight: 700; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .chip { font-size: 12px; padding: 2px 10px; border-radius: 999px; background: rgba(255,255,255,.15); white-space: nowrap; }
+  .chip.alert { background: #fde68a; color: #713f12; font-weight: 600; }
+  .live { margin-left: auto; display: flex; align-items: center; gap: 9px; font-size: 13px; padding: 7px 14px; border-radius: 999px; background: rgba(0,0,0,.16); }
+  .live .dot { width: 9px; height: 9px; border-radius: 50%; background: #4ade80; animation: pulse 2s infinite; }
+  .live.down { background: #7f1d1d; }
+  .live.down .dot { background: #fca5a5; animation: none; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(74,222,128,.6); } 70% { box-shadow: 0 0 0 8px rgba(74,222,128,0); } 100% { box-shadow: 0 0 0 0 rgba(74,222,128,0); } }
+
+  main.wrap { padding-top: 24px; padding-bottom: 44px; }
+  section { margin-top: 30px; }
+  h2 { font-size: 15px; margin: 0 0 12px; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+  h2 small { font-weight: 400; color: var(--muted); font-size: 13px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+
+  /* Indicadores */
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; }
+  .kpi { padding: 15px 18px; }
+  .kpi .lbl { font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+  .kpi .val { font-size: 28px; font-weight: 700; margin: 4px 0 2px; line-height: 1.15; }
+  .kpi .foot { font-size: 12.5px; color: var(--muted); }
+  .kpi.ok .val { color: var(--ok); }
+  .kpi.bad { border-color: #f4c7c3; background: var(--err-soft); }
+  .kpi.bad .val { color: var(--err); }
+  .kpi .val .unit { font-size: 15px; font-weight: 600; color: var(--muted); margin-left: 4px; }
+
+  /* Nodos */
+  .nodes { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; }
+  .node { padding: 16px 18px; border-top: 4px solid var(--c); }
+  .node.l3 { --c: var(--l3); --cs: var(--l3-soft); }
+  .node.l1 { --c: var(--l1); --cs: var(--l1-soft); }
+  .node.oth { --c: var(--oth); --cs: var(--oth-soft); }
+  .node-head { display: flex; align-items: center; gap: 12px; }
+  .tag { min-width: 38px; height: 38px; padding: 0 8px; border-radius: 9px; display: grid; place-items: center; font-weight: 800; font-size: 13px; color: var(--c); background: var(--cs); }
+  .node-head b { display: block; font-size: 15px; }
+  .node-head small { color: var(--muted); font-size: 12.5px; }
+  .state { margin-left: auto; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; white-space: nowrap; color: var(--muted); background: var(--oth-soft); }
+  .state.on { color: var(--ok); background: var(--ok-soft); }
+  .node dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 14px 0 0; font-size: 13px; }
+  .node dt { color: var(--muted); }
+  .node dd { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .node .empty { margin: 14px 0 0; color: var(--faint); font-size: 13px; }
+  .hint { margin: 12px 0 0; padding: 8px 10px; border-radius: 8px; font-size: 12.5px; }
+  .hint.err { color: var(--err); background: var(--err-soft); }
+  .hint.ok { color: var(--ok); background: var(--ok-soft); }
+
+  /* Archivos */
+  .files { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .file { display: block; overflow: hidden; text-decoration: none; color: inherit; transition: border-color .15s, box-shadow .15s; }
+  .file:hover { border-color: #cbd2db; box-shadow: 0 4px 14px rgba(16,24,40,.08); }
+  .file .img { position: relative; overflow: hidden; aspect-ratio: 4 / 3; background: #f7f8fa; border-bottom: 1px solid var(--line-soft); display: grid; place-items: center; }
+  .file img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; padding: 8px; }
+  .file .pdf { font-weight: 800; color: var(--err); font-size: 15px; display: grid; place-items: center; gap: 2px; }
+  .file .meta { padding: 8px 10px 10px; font-size: 12px; }
+  .file .name { font-family: var(--mono); font-size: 12px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .file .sub { color: var(--muted); margin-top: 3px; white-space: nowrap; }
+  .folder { position: absolute; top: 7px; left: 7px; font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--brand-soft); color: var(--brand-dark); border: 1px solid #fbd5bd; }
+
+  .empty-box { padding: 26px; text-align: center; color: var(--muted); }
+  td.empty-box { white-space: normal; }
+  .empty-box b { display: block; color: var(--text); margin-bottom: 2px; }
+
+  /* Solicitudes */
+  .tabs { margin-left: auto; display: inline-flex; gap: 2px; padding: 3px; border-radius: 9px; background: #e8eaee; }
+  .tabs button { border: 0; background: transparent; font: inherit; font-size: 12.5px; padding: 4px 11px; border-radius: 7px; color: var(--muted); cursor: pointer; }
+  .tabs button.on { background: #fff; color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgba(16,24,40,.1); }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); background: #f8f9fb; padding: 9px 14px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { padding: 8px 14px; border-bottom: 1px solid var(--line-soft); vertical-align: middle; white-space: nowrap; }
+  tr:last-child td { border-bottom: 0; }
+  tr.err td { background: #fff8f7; }
+  tr.new td { animation: flash 2.5s ease-out; }
+  @keyframes flash { from { background: #ffe6d5; } to { background: transparent; } }
+  td.path { max-width: 460px; overflow: hidden; text-overflow: ellipsis; }
+  td small { display: block; color: var(--muted); font-size: 11.5px; }
+  .who { font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 999px; }
+  .who.l3 { color: var(--l3); background: var(--l3-soft); }
+  .who.l1 { color: var(--l1); background: var(--l1-soft); }
+  .who.oth { color: var(--oth); background: var(--oth-soft); }
+  .m { display: inline-block; min-width: 54px; text-align: center; font-family: var(--mono); font-size: 11.5px; font-weight: 700; padding: 1px 6px; margin-right: 6px; border-radius: 5px; color: #344054; background: #eef0f3; }
+  .m.POST { color: var(--ok); background: var(--ok-soft); }
+  .m.DELETE { color: var(--err); background: var(--err-soft); }
+  .code { font-weight: 700; font-size: 12px; padding: 2px 8px; border-radius: 6px; }
+  .code.s2 { color: var(--ok); background: var(--ok-soft); }
+  .code.s3 { color: var(--warn); background: var(--warn-soft); }
+  .code.s4, .code.s5 { color: var(--err); background: var(--err-soft); }
+
+  .note { color: var(--muted); font-size: 12.5px; margin: 12px 2px 0; }
+  @media (max-width: 640px) { .wrap { padding: 0 16px; } .live { margin-left: 0; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="node-badge">L5</div>
+    <div>
+      <h1>Servidor de archivos</h1>
+      <div class="chips" id="chips"><span class="chip">Cargando…</span></div>
+    </div>
+    <div class="live" id="live"><span class="dot"></span><span id="live-text">Conectando…</span></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="kpis" id="kpis"></div>
+
+  <section>
+    <h2>Conexiones por nodo <small>desde que arrancó L5</small></h2>
+    <div class="nodes" id="nodes"></div>
+  </section>
+
+  <section>
+    <h2>Archivos guardados <small id="files-sub"></small></h2>
+    <div id="files"></div>
+  </section>
+
+  <section>
+    <h2>Solicitudes recibidas <small>últimas 60, la más reciente arriba</small>
+      <span class="tabs" id="tabs">
+        <button data-f="all" class="on">Todas</button>
+        <button data-f="l3">Backend L3</button>
+        <button data-f="l1">NGINX L1</button>
+        <button data-f="err">Errores</button>
+      </span>
+    </h2>
+    <div class="card table-wrap">
+      <table>
+        <thead><tr><th>Hora</th><th>Origen</th><th>IP</th><th>Solicitud</th><th>Código</th><th>Tiempo</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <p class="note">El origen se reconoce por la cabecera X-Real-IP que añade NGINX (L1) y por el cliente HTTP de Node que usa el backend (L3).
+      En Docker Desktop, las conexiones que llegan desde otros computadores por el puerto publicado aparecen con la IP de la puerta de enlace 192.168.10.1.
+      Las vistas de este panel no se registran como solicitudes.</p>
+  </section>
+</main>
+
+<script>
+  const POLL_MS = 3000;
+  const ORIGIN_L3 = 'Backend (L3)';
+  const ORIGIN_L1 = 'NGINX (L1)';
+  let filter = 'all';
+  let lastData = null;
+  let lastSeenId = null;
+  let filesSignature = '';
+  let down = false;
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmtTime = (iso) => new Date(iso).toLocaleTimeString('es-EC', { hour12: false });
+  const fmtBytes = (n) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`);
+  const fmtNum = (n) => n.toLocaleString('es-EC');
+  function fmtDur(ms) {
+    const s = Math.max(0, Math.round(ms / 1000));
+    if (s < 60) return `${s} s`;
+    if (s < 3600) return `${Math.floor(s / 60)} min`;
+    return `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`;
+  }
+  const fmtAgo = (ms) => (ms < 5000 ? 'ahora' : `hace ${fmtDur(ms)}`);
+  const groupOf = (origin) => (origin === ORIGIN_L3 ? 'l3' : origin === ORIGIN_L1 ? 'l1' : 'oth');
+
+  function renderHeader(d) {
+    const n = d.node;
+    $('chips').innerHTML = [
+      `<span class="chip">${esc(n.ip)}:${esc(n.port)} · red_nodos</span>`,
+      `<span class="chip">contenedor ${esc(n.hostname)}</span>`,
+      n.api_key
+        ? '<span class="chip">clave x-api-key activa</span>'
+        : '<span class="chip alert">sin clave x-api-key: cualquiera puede subir y borrar</span>',
+      `<span class="chip">máx. ${esc(n.max_file_mb)} MB · JPG, PNG, WEBP, PDF</span>`,
+    ].join('');
+  }
+
+  function renderKpis(d) {
+    const up = new Date(d.now) - new Date(d.node.started_at);
+    const s = d.stats;
+    const ok = !down && d.node.storage_writable;
+    const state = down ? 'Sin respuesta' : ok ? 'En línea' : 'Sin escritura';
+    const foot = down ? 'el panel no recibe datos de L5' : ok ? `en marcha desde hace ${fmtDur(up)}` : 'el almacenamiento no admite escritura';
+    $('kpis').innerHTML = `
+      <div class="card kpi ${ok ? 'ok' : 'bad'}"><div class="lbl">Estado</div>
+        <div class="val">${state}</div><div class="foot">${foot}</div></div>
+      <div class="card kpi"><div class="lbl">Archivos guardados</div>
+        <div class="val num">${fmtNum(d.files.total)}</div><div class="foot">${fmtBytes(d.files.bytes)} en /srv/storage</div></div>
+      <div class="card kpi"><div class="lbl">Subidas</div>
+        <div class="val num">${fmtNum(s.uploads)}</div><div class="foot">${fmtNum(s.deletes)} eliminaciones</div></div>
+      <div class="card kpi"><div class="lbl">Descargas</div>
+        <div class="val num">${fmtNum(s.downloads)}</div><div class="foot">${fmtNum(s.total)} solicitudes en total</div></div>
+      <div class="card kpi ${s.errors ? 'bad' : ''}"><div class="lbl">Errores</div>
+        <div class="val num">${fmtNum(s.errors)}</div>
+        <div class="foot">${s.unauthorized ? `${fmtNum(s.unauthorized)} por clave x-api-key inválida` : 'respuestas 4xx y 5xx'}</div></div>`;
+  }
+
+  function nodeCard(cls, tag, title, desc, info, now) {
+    let state = '<span class="state">Sin conexiones</span>';
+    let body = '<p class="empty">Esperando la primera solicitud…</p>';
+    let hint = '';
+    if (info) {
+      const last = info.last;
+      const age = new Date(now) - new Date(last.time);
+      state = age < 60000 ? '<span class="state on">● Activo</span>' : `<span class="state">Inactivo · ${fmtAgo(age)}</span>`;
+      body = `<dl>
+        <dt>Última solicitud</dt><dd><code>${esc(last.method)} ${esc(last.url)}</code> → <span class="code s${String(last.status)[0]}">${esc(last.status)}</span></dd>
+        <dt>Cuándo</dt><dd>${fmtTime(last.time)} · ${fmtAgo(age)}</dd>
+        <dt>IP de origen</dt><dd><code>${esc(last.ip)}</code>${last.realIp ? ` · cliente <code>${esc(last.realIp)}</code>` : ''}</dd>
+        <dt>Solicitudes</dt><dd class="num">${fmtNum(info.count)}</dd>
+      </dl>`;
+      if (cls === 'l3' && last.status === 401) hint = '<p class="hint err">La última solicitud fue rechazada: la clave x-api-key de L3 no coincide con la de L5.</p>';
+      else if (cls === 'l3' && last.method === 'POST' && last.status === 201) hint = '<p class="hint ok">La última carga del backend se guardó correctamente.</p>';
+    }
+    return `<div class="card node ${cls}"><div class="node-head"><span class="tag">${tag}</span>
+      <div><b>${title}</b><small>${desc}</small></div>${state}</div>${body}${hint}</div>`;
+  }
+
+  function renderNodes(d) {
+    const o = d.origins;
+    // Navegador, curl, Postman y otros clientes se agrupan en una sola tarjeta
+    let others = null;
+    for (const [name, info] of Object.entries(o)) {
+      if (name === ORIGIN_L3 || name === ORIGIN_L1) continue;
+      if (!others) others = { count: 0, last: info.last };
+      others.count += info.count;
+      if (info.last.id > others.last.id) others.last = info.last;
+    }
+    $('nodes').innerHTML =
+      nodeCard('l3', 'L3', 'Backend NestJS', 'Sube, consulta y borra archivos', o[ORIGIN_L3], d.now) +
+      nodeCard('l1', 'L1', 'NGINX', 'Entrega /files/ al navegador', o[ORIGIN_L1], d.now) +
+      nodeCard('oth', '···', 'Otros clientes', others ? `Último: ${esc(others.last.origin)}` : 'Navegador, curl, Postman', others, d.now);
+  }
+
+  function renderFiles(d) {
+    const f = d.files;
+    $('files-sub').textContent = f.total
+      ? `${fmtNum(f.total)} ${f.total === 1 ? 'archivo' : 'archivos'} · ${fmtBytes(f.bytes)}${f.total > f.latest.length ? ` · se muestran los ${f.latest.length} más recientes` : ''}`
+      : '';
+    const sig = f.total + '|' + f.latest.map((x) => x.key).join(',');
+    if (sig === filesSignature) return; // sin cambios: no volver a cargar las miniaturas
+    filesSignature = sig;
+    if (!f.total) {
+      $('files').innerHTML = '<div class="card empty-box"><b>Aún no hay archivos</b>Cuando el backend (L3) suba una imagen o un PDF aparecerá aquí.</div>';
+      return;
+    }
+    $('files').innerHTML = '<div class="files">' + f.latest.map((x) => {
+      const name = x.key.split('/').pop();
+      const preview = name.endsWith('.pdf')
+        ? '<div class="pdf"><svg width="30" height="36" viewBox="0 0 30 36" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 2h15l7 7v25H4z"/><path d="M19 2v7h7"/></svg>PDF</div>'
+        : `<img src="/panel/thumb/${esc(x.key)}" alt="" loading="lazy">`;
+      return `<a class="card file" href="/files/${esc(x.key)}" target="_blank" title="${esc(x.key)}">
+        <div class="img">${preview}<span class="folder">${esc(x.folder || 'raíz')}</span></div>
+        <div class="meta"><div class="name">${esc(name)}</div>
+          <div class="sub">${fmtBytes(x.size)} · ${fmtTime(x.mtime)}</div></div></a>`;
+    }).join('') + '</div>';
+  }
+
+  function renderRows(d) {
+    const list = d.recent.filter((r) =>
+      filter === 'all' ? true : filter === 'err' ? r.status >= 400 : groupOf(r.origin) === filter);
+    const counts = { all: d.recent.length, l3: 0, l1: 0, err: 0 };
+    for (const r of d.recent) {
+      const g = groupOf(r.origin);
+      if (g !== 'oth') counts[g]++;
+      if (r.status >= 400) counts.err++;
+    }
+    for (const b of $('tabs').querySelectorAll('button')) {
+      const label = { all: 'Todas', l3: 'Backend L3', l1: 'NGINX L1', err: 'Errores' }[b.dataset.f];
+      b.textContent = `${label} (${counts[b.dataset.f]})`;
+    }
+    if (!list.length) {
+      const msg = d.recent.length ? 'No hay solicitudes con este filtro.' : 'Aún no llegan solicitudes. Cuando el backend (L3) suba un archivo aparecerá aquí.';
+      $('rows').innerHTML = `<tr><td colspan="6" class="empty-box">${msg}</td></tr>`;
+    } else {
+      $('rows').innerHTML = list.map((r) => {
+        const isNew = lastSeenId !== null && r.id > lastSeenId;
+        const cls = [r.status >= 400 ? 'err' : '', isNew ? 'new' : ''].join(' ').trim();
+        return `<tr class="${cls}">
+          <td class="num">${fmtTime(r.time)}</td>
+          <td><span class="who ${groupOf(r.origin)}">${esc(r.origin)}</span></td>
+          <td><code>${esc(r.ip)}</code>${r.realIp ? `<small>cliente ${esc(r.realIp)}</small>` : ''}</td>
+          <td class="path" title="${esc(r.method)} ${esc(r.url)}"><span class="m ${esc(r.method)}">${esc(r.method)}</span><code>${esc(r.url)}</code></td>
+          <td><span class="code s${String(r.status)[0]}">${esc(r.status)}</span></td>
+          <td class="num">${esc(r.ms)} ms</td></tr>`;
+      }).join('');
+    }
+    if (d.recent.length) lastSeenId = Math.max(lastSeenId ?? 0, d.recent[0].id);
+    else if (lastSeenId === null) lastSeenId = 0;
+  }
+
+  function render(d) {
+    lastData = d;
+    renderHeader(d);
+    renderKpis(d);
+    renderNodes(d);
+    renderFiles(d);
+    renderRows(d);
+  }
+
+  function setLive(ok) {
+    $('live').classList.toggle('down', !ok);
+    $('live-text').textContent = ok
+      ? `En vivo · actualizado ${fmtTime(new Date().toISOString())}`
+      : `Sin respuesta de L5${lastData ? ` · último dato ${fmtTime(lastData.now)}` : ''}`;
+  }
+
+  async function tick() {
+    try {
+      const res = await fetch('/panel/data', { cache: 'no-store' });
+      if (!res.ok) throw new Error(res.status);
+      down = false;
+      render(await res.json());
+      setLive(true);
+    } catch {
+      down = true;
+      if (lastData) renderKpis(lastData);
+      setLive(false);
+    } finally {
+      setTimeout(tick, POLL_MS);
+    }
+  }
+
+  $('tabs').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    filter = b.dataset.f;
+    for (const x of $('tabs').querySelectorAll('button')) x.classList.toggle('on', x === b);
+    if (lastData) {
+      const keep = lastSeenId;
+      lastSeenId = null; // al cambiar de filtro no resaltar filas como nuevas
+      renderRows(lastData);
+      lastSeenId = keep;
+    }
+  });
+
+  tick();
+</script>
+</body>
+</html>
