@@ -57,7 +57,7 @@ export default function Footer() {
       <div className="container footer-main">
         <span className="footer-brand">
           <span className="brand-dot" aria-hidden="true" />
-          Tienda 5 Nodos
+          Tramaxo
         </span>
         <nav aria-label="Pie de página" className="footer-links">
           <Link to="/">Catálogo</Link>
@@ -68,7 +68,7 @@ export default function Footer() {
         <SystemStatus />
       </div>
       <div className="container footer-legal">
-        <span>© {year} Tienda 5 Nodos · Proyecto universitario: NGINX, 2 backends, base de datos y archivos</span>
+        <span>© {year} Tramaxo · Proyecto universitario: NGINX, 2 backends, base de datos y archivos</span>
         <span>Pagos con tarjeta, efectivo o transferencia</span>
       </div>
     </footer>

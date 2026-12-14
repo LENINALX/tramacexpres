@@ -78,7 +78,7 @@ export default function Navbar() {
     <header className="site-header">
       <Link to="/" className="brand">
         <span className="brand-dot" aria-hidden="true" />
-        Tienda 5 Nodos
+        Tramaxo
       </Link>
       <SearchBox />
       <nav aria-label="Principal" className="nav">

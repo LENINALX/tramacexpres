@@ -68,6 +68,12 @@ Admin de prueba: `admin@tienda.com` / `Admin123!`
 
 Si el token vence (401), la sesión se cierra y la app lleva al login.
 
+### Pasarela de pago
+
+El pago es una simulación: el backend registra el pedido y el método seleccionado (`card`, `cash`
+o `transfer`), pero no procesa cobros reales. La pantalla no solicita números de tarjeta, CVV ni
+credenciales bancarias. Para procesar pagos reales se necesita integrar un proveedor de pagos.
+
 ## Estructura
 
 ```

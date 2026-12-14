@@ -64,6 +64,13 @@ export const IconCheck = (p) => (
   </Icon>
 )
 
+export const IconShield = (p) => (
+  <Icon {...p}>
+    <path d="M12 3l8 3v5c0 5-3.4 8.5-8 10-4.6-1.5-8-5-8-10V6z" />
+    <path d="M9 12l2 2 4-4" />
+  </Icon>
+)
+
 export const IconBox = (p) => (
   <Icon width={1.4} {...p}>
     <path d="M4 8l8-4 8 4v8l-8 4-8-4z" />

@@ -2,9 +2,9 @@
 // OrderItem { productId, productName, unitPrice, quantity } · Payment { orderId, amount, method, status }
 
 export const METHODS = {
-  card: { label: 'Tarjeta', hint: 'Débito o crédito' },
-  cash: { label: 'Efectivo', hint: 'Pagas al recibir el pedido' },
-  transfer: { label: 'Transferencia', hint: 'Desde tu banco' },
+  card: { label: 'Tarjeta', hint: 'Registro simulado; no ingreses datos de tarjeta' },
+  cash: { label: 'Efectivo', hint: 'Método registrado como pago simulado' },
+  transfer: { label: 'Transferencia', hint: 'Simulación; no se solicitan datos bancarios' },
 }
 
 export const STATUS = {
